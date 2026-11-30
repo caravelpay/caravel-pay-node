@@ -90,6 +90,10 @@ app.post('/webhooks/caravel', express.raw({ type: 'application/json' }), async (
 
 `examples/express.js` is a complete app.
 
+## Test mode
+
+From version 1.2.3: add `test: true` to `createCheckout()` (or to a signed `createPaymentLink()`) for a test checkout: no real payment, a test panel on its page, the same signed webhooks marked test. `isTest(checkout)` tells them apart; never fulfil an order from one. See https://caravelpay.app/docs/test-mode
+
 ## Reference
 
 | Call | API | Returns |
@@ -213,7 +217,7 @@ PayGate's SDK builds a payment URL from a wallet-forwarding address and verifies
 
 ## Download
 
-- [Latest release](https://github.com/caravelpay/caravel-pay-node/releases/latest): `caravel-pay-1.2.2.tgz`, with `SHA256SUMS`.
+- [Latest release](https://github.com/caravelpay/caravel-pay-node/releases/latest): `caravel-pay-1.2.3.tgz`, with `SHA256SUMS`.
 - The same file is at <https://caravelpay.app/plugins/#node-sdk>, and its checksum is in <https://caravelpay.app/download/SHA256SUMS>.
 
 ## Docs and support

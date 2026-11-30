@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3 (2026-11-30)
+
+- Test mode: `test: true` on `createCheckout()` and signed payment links creates a test checkout (no real payment); `isTest()` tells test checkouts apart. A test request answered with a real checkout, or the other way round, is refused. Requests without `test` are unchanged.
+
 ## 1.2.1 (2026-11-10)
 
 - Documentation only: the fee is described as the 2% Caravel fee, and the README states who pays what (the buyer pays the

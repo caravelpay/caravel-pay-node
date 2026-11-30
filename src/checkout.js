@@ -51,11 +51,14 @@ export function validateCheckout(value, expectedId) {
     if (!Array.isArray(value.payouts)) fail('malformed payouts');
     value.payouts.forEach(assertPayout);
   }
+  if (value.test !== undefined && value.test !== true) throw new CaravelUnexpectedResponseError('Caravel Pay returned a checkout with a malformed test flag.');
   return value;
 }
 
 /** True when the full amount arrived and both payout transfers confirmed. */
 export const isPaid = checkout => checkout?.status === 'paid';
+/** Test mode (1.2.3): a TEST checkout (created with test: true): no real payment, no payout, nothing to fulfil. */
+export const isTest = checkout => checkout?.test === true;
 
 /**
  * The order total in US dollars: `usd_amount` for a checkout priced in another currency (fixed when it was created),

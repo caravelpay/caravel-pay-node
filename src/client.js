@@ -1,18 +1,18 @@
 import { CaravelApiError, CaravelNetworkError, CaravelUnexpectedResponseError } from './errors.js';
-import { CHECKOUT_ID, FEE_MODES, feeMode, validateCheckout } from './checkout.js';
+import { CHECKOUT_ID, FEE_MODES, feeMode, validateCheckout, isTest } from './checkout.js';
 import { FX_RATE, MAX_FX_BUFFER_BPS } from './currency.js';
 import { signatureHeaders } from './signature.js';
 
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 export const DEFAULT_API_BASE = 'https://api.caravelpay.app';
 const MAX_RESPONSE_BYTES = 1048576;
 const MAX_RETRY_WAIT_MS = 10000;
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504]);
 const OPTIONS = new Set(['merchantId', 'secret', 'apiBase', 'timeoutMs', 'maxRetries', 'userAgent', 'fetch', 'now', 'sleep']);
 const CONNECT_FIELDS = ['site_url', 'payout_address', 'email', 'platform', 'plugin_version', 'fee_mode'];
-const CHECKOUT_FIELDS = ['order_id', 'amount', 'currency', 'customer_email', 'return_url', 'cancel_url', 'callback_url', 'fee_mode', 'fx_buffer_bps'];
+const CHECKOUT_FIELDS = ['order_id', 'amount', 'currency', 'customer_email', 'return_url', 'cancel_url', 'callback_url', 'fee_mode', 'fx_buffer_bps', 'test'];
 const IDEMPOTENCY_KEY = /^[\x21-\x7e]{8,128}$/;
-const LINK_FIELDS = ['amount', 'min_amount', 'max_amount', 'currency', 'description', 'reusable', 'return_url', 'callback_url', 'fee_mode'];
+const LINK_FIELDS = ['amount', 'min_amount', 'max_amount', 'currency', 'description', 'reusable', 'return_url', 'callback_url', 'fee_mode', 'test'];
 
 /** fee_mode, when given, must be one of the three modes (who pays the fees). */
 function assertFeeMode(params) {
@@ -31,6 +31,10 @@ function paymentLinkBody(params, allowed) {
     const value = input[field];
     if (field === 'reusable') {
       if (typeof value !== 'boolean') throw new TypeError('reusable must be true or false.');
+    } else if (field === 'test') {
+      // Test mode (1.2.3): a test link (signed links only); false is the default and is not sent.
+      if (typeof value !== 'boolean') throw new TypeError('test must be true or false.');
+      if (!value) continue;
     } else if (field === 'amount') {
       if (value !== null && typeof value !== 'string') throw new TypeError('amount must be a string with two decimals, like "25.00", or null to let the buyer choose.');
     } else if (value === null || value === undefined) {
@@ -236,6 +240,12 @@ export class Caravel {
     const body = {};
     for (const field of CHECKOUT_FIELDS) {
       if (input[field] === undefined || input[field] === null) continue;
+      if (field === 'test') {
+        // Test mode (1.2.3): a test checkout, no real payment. false is the default and is not sent.
+        if (typeof input[field] !== 'boolean') throw new TypeError('test must be true or false.');
+        if (input[field]) body[field] = true;
+        continue;
+      }
       if (field === 'fx_buffer_bps') {
         // Your margin on a converted amount. 0 is the default and is not sent, so a request without one is unchanged.
         if (!Number.isInteger(input[field]) || input[field] < 0 || input[field] > MAX_FX_BUFFER_BPS) throw new TypeError(`fx_buffer_bps must be an integer from 0 to ${MAX_FX_BUFFER_BPS} (100 is 1%).`);
@@ -253,6 +263,8 @@ export class Caravel {
     // A request that names a mode must be answered in that mode: never redirect a buyer to a checkout
     // that charges fees differently from what was asked.
     if (body.fee_mode !== undefined && feeMode(checkout) !== body.fee_mode) throw new CaravelUnexpectedResponseError('Caravel Pay returned a checkout with another fee_mode than requested.');
+    // Test mode: a test request gets a test checkout and a real request a real one, never the other way round.
+    if ((body.test === true) !== isTest(checkout)) throw new CaravelUnexpectedResponseError('Caravel Pay returned a checkout in another mode (test or real) than requested.');
     // The same goes for the price: the answer must be for the amount and currency that were sent.
     if (body.amount !== undefined && (checkout.amount !== body.amount || checkout.currency !== body.currency)) throw new CaravelUnexpectedResponseError('Caravel Pay returned a checkout for another amount or currency than requested.');
     return checkout;
@@ -330,7 +342,7 @@ export class Caravel {
 
   /** POST /v1/payment-links without API keys: needs payout_address; returns only { id, url }; no webhooks. Never retried. */
   static async createPaymentLinkWithoutKeys(params, options = {}) {
-    const body = paymentLinkBody(params, ['payout_address', ...LINK_FIELDS.filter(f => f !== 'return_url' && f !== 'callback_url')]);
+    const body = paymentLinkBody(params, ['payout_address', ...LINK_FIELDS.filter(f => f !== 'return_url' && f !== 'callback_url' && f !== 'test')]);
     if (typeof body.payout_address !== 'string' || !body.payout_address) throw new TypeError('payout_address is required without API keys.');
     const link = paymentLink(await send(config(options), 'POST', '/v1/payment-links', encode(body), {}, null, false), false);
     return { id: link.id, url: link.url };

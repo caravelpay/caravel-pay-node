@@ -68,6 +68,8 @@ export interface CheckoutCreated {
   fee_mode?: 'split' | 'buyer';
   /** With fee_mode: what the buyer pays before the card provider's own fee ("102.04" for a 100.00 buyer-mode checkout). */
   buyer_total_estimate?: string;
+  /** Present (true) only on a TEST checkout: no real payment, nothing to fulfil. */
+  test?: true;
 }
 
 /** GET /v1/checkouts/{id}, list items and webhook `data`. */
@@ -133,6 +135,8 @@ export interface CreateCheckoutParams {
   callback_url: string;
   /** Who pays the fees for this checkout. Without it your merchant default applies. */
   fee_mode?: FeeMode;
+  /** Test mode (1.2.3): a test checkout (no real payment); its pay page has a test panel. */
+  test?: boolean;
 }
 
 export interface ClientOptions {
@@ -202,6 +206,8 @@ export interface CreatePaymentLinkParams {
   callback_url?: string;
   /** Who pays the fees for this link's checkouts. Without it the link follows its merchant's default. */
   fee_mode?: FeeMode;
+  /** Signed links only. Test mode (1.2.3): a test link that opens test checkouts. */
+  test?: boolean;
 }
 
 export interface PaymentLink {
@@ -271,6 +277,8 @@ export declare function signedPath(url: string): string;
 
 export declare function validateCheckout(value: unknown, expectedId?: string): Checkout;
 export declare function isPaid(checkout: Partial<Checkout> | null | undefined): boolean;
+/** Test mode (1.2.3): true for a TEST checkout (no real payment, nothing to fulfil). */
+export declare function isTest(checkout: Partial<CheckoutCreated> | null | undefined): boolean;
 export declare function txHash(checkout: Partial<Checkout> | null | undefined): string | null;
 export declare function payouts(checkout: Partial<Checkout> | null | undefined): Payout[];
 export declare function explorerUrl(hash: string | null | undefined, prefix?: string | null, asset?: string | null): string;
